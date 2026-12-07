@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
                 // which isn't a reasoning model and rejects reasoning_effort.
                 // The builder stays so later steps can add stages to the pipeline.
                 .AsBuilder()
+                .UseFunctionInvocation()
                 .Build());
     }
 }
