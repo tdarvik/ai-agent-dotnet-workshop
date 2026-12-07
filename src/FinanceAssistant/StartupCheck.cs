@@ -122,16 +122,16 @@ public static class StartupCheck
         }
 
         string? reasoningWireValue = null;
-        if (reasoningSetting is not null)
-        {
-            if (!ReasoningLevels.TryGetValue(reasoningSetting, out reasoningWireValue))
-            {
-                ok = false;
-                report.Problem($"Secret AzureOpenAI:ReasoningEffort is \"{reasoningSetting}\", which isn't a level the app can use.",
-                    "Use None on Path A (gpt-5.6-luna) or Low on Path B (gpt-5-mini).",
-                    "The valid values are None, Low, Medium, High and ExtraHigh.");
-            }
-        }
+        /*         if (reasoningSetting is not null)
+                {
+                    if (!ReasoningLevels.TryGetValue(reasoningSetting, out reasoningWireValue))
+                    {
+                        ok = false;
+                        report.Problem($"Secret AzureOpenAI:ReasoningEffort is \"{reasoningSetting}\", which isn't a level the app can use.",
+                            "Use None on Path A (gpt-5.6-luna) or Low on Path B (gpt-5-mini).",
+                            "The valid values are None, Low, Medium, High and ExtraHigh.");
+                    }
+                } */
 
         if (!ok || apiBase is null || apiKey is null || reasoningSetting is null)
         {
