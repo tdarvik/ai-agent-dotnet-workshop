@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using FinanceAssistant.Tools;
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
+using FinanceAssistant;
 
 
 var config = new ConfigurationBuilder()
@@ -66,6 +67,8 @@ var chatOptions = new ChatOptions
     ]
 };
 
+var chatAgent = new ChatAgent(chatClient, chatOptions);
+
 var systemPrompt = await File.ReadAllTextAsync(
     Path.Combine(AppContext.BaseDirectory, "Prompts", "SystemPrompt.md"));
 
@@ -86,15 +89,8 @@ while (true)
         new(ChatRole.User, input)
     };
 
-    List<ChatResponseUpdate> updates = [];
-    await foreach (var update in chatClient.GetStreamingResponseAsync(messages, chatOptions))
-    {
-        Console.Write(update.Text);
-        updates.Add(update);
-    }
-
-    var response = updates.ToChatResponse();
-    Console.WriteLine();
+    var reply = await chatAgent.RunTurnAsync(messages);
+    Console.WriteLine(reply);
 }
 
 return 0;
