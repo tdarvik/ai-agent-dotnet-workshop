@@ -10,12 +10,21 @@ public class ChatAgent
     private readonly ConversationStore _store;
     private readonly int _maxIterations;
 
-    public ChatAgent(IChatClient chatClient, ChatOptions options, ConversationStore store, string systemPrompt, int maxIterations = 8)
+    private readonly SummarizingHistoryReducer? _reducer;
+
+    public ChatAgent(
+        IChatClient chatClient,
+        ChatOptions options,
+        ConversationStore store,
+        string systemPrompt,
+        SummarizingHistoryReducer? reducer = null,
+        int maxIterations = 8)
     {
         _chatClient = chatClient;
         _options = options;
         _store = store;
         _maxIterations = maxIterations;
+        _reducer = reducer;
 
         _store.AppendSystemMessage(systemPrompt);
     }
@@ -24,6 +33,10 @@ public class ChatAgent
     {
         _store.AppendUserMessage(input);
 
+        if (_reducer is not null)
+        {
+            await _reducer.TryReduceAsync(_store, ct);
+        }
 
         for (var iteration = 1; iteration <= _maxIterations; iteration++)
         {
