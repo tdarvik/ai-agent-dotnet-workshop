@@ -26,7 +26,7 @@ public class ConvertCurrencyTool
         [Description("The 3-letter ISO currency code of the target currency, e.g. USD, EUR, JPY.")] string toCurrency)
     {
 
-        Console.WriteLine($"[tool] Convert {amount}, {fromCurrency} to {toCurrency}");
+        Console.WriteLine($"\e[36m[tool] Convert {amount}, {fromCurrency} to {toCurrency}\e[0m");
 
         if (!RatesToUsd.TryGetValue(fromCurrency, out var fromRate))
             return $"Unknown source currency '{fromCurrency}'. Supported: {string.Join(", ", RatesToUsd.Keys)}.";

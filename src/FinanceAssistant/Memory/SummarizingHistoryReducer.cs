@@ -59,9 +59,9 @@ public class SummarizingHistoryReducer
             ? "(summary unavailable)"
             : response.Text.Trim();
 
-        Console.WriteLine($"[memory] reducing {headToSummarise.Count} messages into 1 summary");
+        Console.WriteLine($"\e[2m[memory] reducing {headToSummarise.Count} messages into 1 summary\e[0m");
 
-        Console.WriteLine($"[memory] summary: {summary}");
+        Console.WriteLine($"\e[2m[memory] summary: {summary}\e[0m");
 
         store.Compact(summary, _keepTailCount);
         return true;

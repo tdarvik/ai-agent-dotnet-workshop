@@ -59,19 +59,19 @@ public class ChatAgent
                 // a finished answer, or one that was cut off (Length) or blocked (ContentFilter).
                 if (response.FinishReason == ChatFinishReason.Length || response.FinishReason == ChatFinishReason.ContentFilter)
                 {
-                    Console.Error.WriteLine($"[agent] iteration {iteration}: stopped early, finish reason {response.FinishReason}");
+                    Console.Error.WriteLine($"\e[31m[agent] iteration {iteration}: stopped early, finish reason {response.FinishReason}\e[0m");
                     return string.IsNullOrWhiteSpace(response.Text)
                         ? $"(no answer: the model stopped with {response.FinishReason})"
                         : response.Text;
                 }
 
-                Console.WriteLine($"[agent] iteration {iteration}: final answer");
+                Console.WriteLine($"\e[33m[agent] iteration {iteration}: final answer\e[0m");
                 return response.Text;
             }
 
             // The model asked for tools. Invoke the matching AIFunction for each call.
             var toolNames = string.Join(", ", toolCalls.Select(c => c.Name));
-            Console.WriteLine($"[agent] iteration {iteration}: calling {toolNames}");
+            Console.WriteLine($"\e[33m[agent] iteration {iteration}: calling {toolNames}\e[0m");
 
             foreach (var call in toolCalls)
             {
@@ -79,36 +79,63 @@ public class ChatAgent
                     .OfType<AIFunction>()
                     .FirstOrDefault(f => f.Name == call.Name);
 
-                AIContent resultContent;
                 if (function is null)
                 {
-                    resultContent = new FunctionResultContent(call.CallId, $"Tool '{call.Name}' is not registered.");
+                    _store.AppendToolResult(new FunctionResultContent(
+                        call.CallId,
+                        $"Tool '{call.Name}' is not registered."));
+                    continue;
                 }
-                else
+
+                if (function is ApprovalRequiredAIFunction && !ConfirmInteractive(call))
                 {
-                    try
-                    {
-                        var result = await function.InvokeAsync(new AIFunctionArguments(call.Arguments), ct);
-                        resultContent = new FunctionResultContent(call.CallId, result);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        // Tool threw something the model didn't handle (or we didn't wrap at the tool boundary).
-                        // Hand the model a structured error so it can recover or apologise.
-                        resultContent = new FunctionResultContent(call.CallId, $"Tool error: {ex.Message}");
-                    }
+                    _store.AppendToolResult(new FunctionResultContent(
+                        call.CallId,
+                        new
+                        {
+                            error = "user_declined",
+                            message = "The user did not confirm the action. Do not retry without explicit user permission."
+                        }));
+                    continue;
                 }
+
+                AIContent resultContent;
+                try
+                {
+                    var result = await function.InvokeAsync(new AIFunctionArguments(call.Arguments), ct);
+                    resultContent = new FunctionResultContent(call.CallId, result);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Tool threw something the model didn't handle (or we didn't wrap at the tool boundary).
+                    // Hand the model a structured error so it can recover or apologise.
+                    resultContent = new FunctionResultContent(call.CallId, $"Tool error: {ex.Message}");
+                }
+
                 _store.AppendToolResult(resultContent);
             }
         }
 
         // Hit the iteration cap. The model is probably stuck in a tool-call loop.
         // Return whatever the last assistant text was, or a fallback message.
-        Console.Error.WriteLine($"[agent] iteration cap of {_maxIterations} hit. The agent looped on tool calls without producing a final answer.");
+        Console.Error.WriteLine($"\e[31m[agent] iteration cap of {_maxIterations} hit. The agent looped on tool calls without producing a final answer.\e[0m");
         var lastAssistantText = _store.Messages
             .Where(m => m.Role == ChatRole.Assistant)
             .Select(m => m.Text)
             .LastOrDefault(t => !string.IsNullOrWhiteSpace(t));
         return lastAssistantText ?? "(no final answer, iteration cap reached)";
+    }
+
+    private static bool ConfirmInteractive(FunctionCallContent call)
+    {
+        var argsPretty = call.Arguments is { Count: > 0 }
+            ? string.Join(", ", call.Arguments.Select(kv => $"{kv.Key}={kv.Value}"))
+            : "(no arguments)";
+
+        Console.WriteLine($"[agent] '{call.Name}' requires confirmation.");
+        Console.WriteLine($"        Arguments: {argsPretty}");
+        Console.Write("        Type 'yes' to proceed: ");
+        var answer = Console.ReadLine()?.Trim();
+        return string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase);
     }
 }
